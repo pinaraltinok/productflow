@@ -51,7 +51,7 @@ jobs:
             --overwrite true \
             --auth-mode key
 
-            - name: Setup Python
+      - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
