@@ -15,4 +15,4 @@ local.settings.json
 lambda.zip
 response.json
 test.txt
-.terraform.tfstate.lock.info
+.terraform.tfstate.lock.info.pytest_cache/
