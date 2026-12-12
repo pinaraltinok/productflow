@@ -1,0 +1,60 @@
+name: ProductFlow CD
+
+on:
+  workflow_run:
+    workflows: ["ProductFlow CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://productflow-api-pinar.azurewebsites.net/api
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy Frontend
+        run: |
+          az storage blob upload-batch \
+            --account-name productflowwebpinar \
+            --destination '$web' \
+            --source frontend/dist \
+            --overwrite true \
+            --auth-mode key
+
+      - name: Deploy Backend
+        uses: Azure/functions-action@v1
+        with:
+          app-name: productflow-api-pinar
+          package: backend
+          scm-do-build-during-deployment: true
+          enable-oryx-build: true
