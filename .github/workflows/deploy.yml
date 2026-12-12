@@ -61,7 +61,7 @@ jobs:
 
       - name: Deploy Backend
         working-directory: backend
-        run: func azure functionapp publish productflow-api-pinar --build remote
+        run: func azure functionapp publish productflow-api-pinar --build remote --python
 
       - name: API Smoke Test
         run: |
