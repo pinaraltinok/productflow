@@ -51,13 +51,23 @@ resource "azurerm_cosmosdb_sql_container" "tasks" {
 }
 data "azurerm_client_config" "current" {}
 
+variable "developer_object_id" {
+  description = "Original developer's Entra object ID. Required when planning as a CI identity."
+  type        = string
+  default     = null
+}
+
+locals {
+  developer_object_id = coalesce(var.developer_object_id, data.azurerm_client_config.current.object_id)
+}
+
 resource "azurerm_cosmosdb_sql_role_assignment" "developer" {
   resource_group_name = azurerm_resource_group.app.name
   account_name        = azurerm_cosmosdb_account.db.name
 
   role_definition_id = "${azurerm_cosmosdb_account.db.id}/sqlRoleDefinitions/00000000-0000-0000-0000-000000000002"
 
-  principal_id = data.azurerm_client_config.current.object_id
+  principal_id = local.developer_object_id
   scope        = azurerm_cosmosdb_account.db.id
 }
 resource "azurerm_storage_account" "functions" {
@@ -83,13 +93,46 @@ resource "azurerm_linux_function_app" "backend" {
   storage_key_vault_secret_id = "https://productflow-kv-pinar.vault.azure.net/secrets/azure-storage-connection-string/"
 
   https_only = true
+
+  auth_settings_v2 {
+    auth_enabled           = true
+    runtime_version        = "~1"
+    require_authentication = true
+    unauthenticated_action = "Return401"
+    require_https          = true
+
+    active_directory_v2 {
+      client_id                  = "b050dfac-fa62-43f9-ba7e-8276c78bb87f"
+      tenant_auth_endpoint       = "https://login.microsoftonline.com/652e4331-69ed-462d-b7ee-a2c935fc565b/v2.0"
+      client_secret_setting_name = "MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"
+      allowed_applications       = ["32c87646-4e27-4b21-9ff2-e9f1c88dd4c4"]
+    }
+
+    login {
+      token_store_enabled = false
+    }
+  }
+
+  sticky_settings {
+    app_setting_names = ["MICROSOFT_PROVIDER_AUTHENTICATION_SECRET"]
+  }
+
   app_settings = {
     AWS_DEFAULT_REGION    = "eu-north-1"
     AWS_ACCESS_KEY_ID     = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-access-key-id/)"
     AWS_SECRET_ACCESS_KEY = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-secret-access-key/)"
   }
   lifecycle {
-    ignore_changes = [app_settings]
+    # Azure returns empty blocks for unused providers. Keep Entra (active_directory_v2) managed.
+    ignore_changes = [
+      app_settings,
+      auth_settings_v2[0].apple_v2,
+      auth_settings_v2[0].facebook_v2,
+      auth_settings_v2[0].github_v2,
+      auth_settings_v2[0].google_v2,
+      auth_settings_v2[0].microsoft_v2,
+      auth_settings_v2[0].twitter_v2,
+    ]
   }
 
   identity {
@@ -150,7 +193,7 @@ resource "azurerm_key_vault" "secrets" {
 resource "azurerm_role_assignment" "vault_admin" {
   scope                = azurerm_key_vault.secrets.id
   role_definition_name = "Key Vault Secrets Officer"
-  principal_id         = data.azurerm_client_config.current.object_id
+  principal_id         = local.developer_object_id
 }
 
 resource "azurerm_role_assignment" "vault_backend" {
