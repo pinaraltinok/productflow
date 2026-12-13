@@ -76,14 +76,18 @@ resource "azurerm_service_plan" "functions" {
   sku_name            = "Y1"
 }
 resource "azurerm_linux_function_app" "backend" {
-  name                       = "productflow-api-pinar"
-  resource_group_name        = azurerm_resource_group.app.name
-  location                   = azurerm_resource_group.app.location
-  service_plan_id            = azurerm_service_plan.functions.id
-  storage_account_name       = azurerm_storage_account.functions.name
-  storage_account_access_key = azurerm_storage_account.functions.primary_access_key
+  name                        = "productflow-api-pinar"
+  resource_group_name         = azurerm_resource_group.app.name
+  location                    = azurerm_resource_group.app.location
+  service_plan_id             = azurerm_service_plan.functions.id
+  storage_key_vault_secret_id = "https://productflow-kv-pinar.vault.azure.net/secrets/azure-storage-connection-string/"
 
   https_only = true
+  app_settings = {
+    AWS_DEFAULT_REGION    = "eu-north-1"
+    AWS_ACCESS_KEY_ID     = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-access-key-id/)"
+    AWS_SECRET_ACCESS_KEY = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-secret-access-key/)"
+  }
   lifecycle {
     ignore_changes = [app_settings]
   }
@@ -131,4 +135,31 @@ resource "azurerm_storage_account_static_website" "frontend" {
 
 output "frontend_url" {
   value = azurerm_storage_account.frontend.primary_web_endpoint
+}
+resource "azurerm_key_vault" "secrets" {
+  name                = "productflow-kv-pinar"
+  location            = azurerm_resource_group.app.location
+  resource_group_name = azurerm_resource_group.app.name
+  tenant_id           = data.azurerm_client_config.current.tenant_id
+  sku_name            = "standard"
+
+  rbac_authorization_enabled = true
+  soft_delete_retention_days = 7
+}
+
+resource "azurerm_role_assignment" "vault_admin" {
+  scope                = azurerm_key_vault.secrets.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = data.azurerm_client_config.current.object_id
+}
+
+resource "azurerm_role_assignment" "vault_backend" {
+  scope                = azurerm_key_vault.secrets.id
+  role_definition_name = "Key Vault Secrets User"
+  principal_id         = azurerm_linux_function_app.backend.identity[0].principal_id
+}
+resource "azurerm_role_assignment" "functions_storage" {
+  scope                = azurerm_storage_account.functions.id
+  role_definition_name = "Storage Blob Data Owner"
+  principal_id         = azurerm_linux_function_app.backend.identity[0].principal_id
 }
