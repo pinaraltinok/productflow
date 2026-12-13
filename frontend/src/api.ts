@@ -63,11 +63,11 @@ export async function getTasks() {
   return response.json()
 }
 
-export async function addTask(title: string, priority: string) {
+export async function addTask(title: string, priority: string, projectId: string | null) {
   const response = await authenticatedFetch('/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title, priority })
+    body: JSON.stringify({ title, priority, projectId })
   })
 
   if (!response.ok) {
@@ -77,11 +77,11 @@ export async function addTask(title: string, priority: string) {
   return response.json()
 }
 
-export async function changeTaskStatus(id: string, status: string) {
+export async function patchTask(id: string, changes: { status?: string; projectId?: string | null }) {
   const response = await authenticatedFetch(`/tasks/${id}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status })
+    body: JSON.stringify(changes)
   })
 
   if (!response.ok) {
@@ -101,9 +101,10 @@ export async function removeTask(id: string) {
   }
 }
 
-export async function uploadDocument(file: File) {
+export async function uploadDocument(file: File, targetId: string) {
   const formData = new FormData()
   formData.append('file', file)
+  if (targetId) formData.append('targetId', targetId)
 
   const response = await authenticatedFetch('/documents', {
     method: 'POST',
@@ -115,4 +116,39 @@ export async function uploadDocument(file: File) {
   }
 
   return response.json()
+}
+
+export interface Project { id: string; name: string }
+export interface DocumentItem {
+  key: string
+  name: string
+  size: number
+  uploadedAt: string
+  targetId: string | null
+}
+
+async function jsonRequest<T>(path: string, method = 'GET', data?: object): Promise<T> {
+  const result = await authenticatedFetch(path, {
+    method,
+    ...(data && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) })
+  })
+  if (!result.ok) throw new ApiError('Request failed. Refresh and try again.')
+  return result.json()
+}
+
+export const getProjects = () => jsonRequest<Project[]>('/projects')
+export const addProject = (name: string) => jsonRequest<Project>('/projects', 'POST', { name })
+export const getDocuments = () => jsonRequest<DocumentItem[]>('/documents')
+export const linkDocument = (key: string, targetId: string | null) =>
+  jsonRequest('/documents', 'PATCH', { key, targetId })
+
+export async function downloadDocument(doc: DocumentItem) {
+  const result = await authenticatedFetch('/documents/download?key=' + encodeURIComponent(doc.key))
+  if (!result.ok) throw new ApiError('Could not download the document.')
+  const url = URL.createObjectURL(await result.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = doc.name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30000)
 }

@@ -91,8 +91,15 @@ resource "aws_iam_user_policy" "backend_s3" {
     Version = "2012-10-17"
     Statement = [{
       Effect   = "Allow"
-      Action   = ["s3:PutObject"]
+      Action   = ["s3:PutObject", "s3:GetObject"]
       Resource = "${aws_s3_bucket.documents.arn}/documents/*"
+      }, {
+      Effect   = "Allow"
+      Action   = ["s3:ListBucket"]
+      Resource = aws_s3_bucket.documents.arn
+      Condition = {
+        StringEquals = { "s3:prefix" = "documents/" }
+      }
     }]
   })
 }
