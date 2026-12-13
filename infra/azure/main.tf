@@ -181,6 +181,21 @@ resource "azurerm_storage_account_static_website" "frontend" {
   error_404_document = "index.html"
 }
 
+variable "deployment_principal_id" {
+  description = "Entra service principal object ID for the main GitHub deployment workflow."
+  type        = string
+  default     = "5f46d10a-3940-469e-81cd-2c09854bfe59"
+}
+
+resource "azurerm_role_assignment" "frontend_deploy" {
+  scope                = "${azurerm_storage_account.frontend.id}/blobServices/default/containers/$web"
+  role_definition_name = "Storage Blob Data Contributor"
+  principal_id         = var.deployment_principal_id
+  principal_type       = "ServicePrincipal"
+
+  depends_on = [azurerm_storage_account_static_website.frontend]
+}
+
 output "frontend_url" {
   value = azurerm_storage_account.frontend.primary_web_endpoint
 }

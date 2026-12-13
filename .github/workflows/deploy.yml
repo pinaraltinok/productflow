@@ -50,7 +50,7 @@ jobs:
             --destination '$web' \
             --source frontend/dist \
             --overwrite true \
-            --auth-mode key
+            --auth-mode login
 
       - name: Setup Python
         uses: actions/setup-python@v5
