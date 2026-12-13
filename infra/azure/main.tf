@@ -118,14 +118,19 @@ resource "azurerm_linux_function_app" "backend" {
   }
 
   app_settings = {
-    AWS_DEFAULT_REGION    = "eu-north-1"
-    AWS_ACCESS_KEY_ID     = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-access-key-id/)"
-    AWS_SECRET_ACCESS_KEY = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-secret-access-key/)"
+    AzureWebJobsDashboard                    = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/azure-storage-connection-string/)"
+    MICROSOFT_PROVIDER_AUTHENTICATION_SECRET = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/microsoft-provider-authentication-secret/)"
+    WEBSITE_AUTH_AAD_ALLOWED_TENANTS         = data.azurerm_client_config.current.tenant_id
+    AWS_DEFAULT_REGION                       = "eu-north-1"
+    AWS_ACCESS_KEY_ID                        = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-access-key-id/)"
+    AWS_SECRET_ACCESS_KEY                    = "@Microsoft.KeyVault(SecretUri=https://productflow-kv-pinar.vault.azure.net/secrets/aws-secret-access-key/)"
   }
   lifecycle {
     # Azure returns empty blocks for unused providers. Keep Entra (active_directory_v2) managed.
     ignore_changes = [
-      app_settings,
+      # AzureRM omits this legacy setting on refresh. Verify it via Azure configreferences.
+      app_settings["AzureWebJobsDashboard"],
+      app_settings["WEBSITE_ENABLE_SYNC_UPDATE_SITE"],
       auth_settings_v2[0].apple_v2,
       auth_settings_v2[0].facebook_v2,
       auth_settings_v2[0].github_v2,
