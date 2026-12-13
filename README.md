@@ -263,7 +263,8 @@ Set the new frontend origin in CORS and Entra, and use the new GA4 stream ID.
 | Item outside Terraform | Reason and setup |
 |---|---|
 | Entra SPA and API registrations | Tenant consent and redirect URIs are managed in Entra. Register the frontend origin as a SPA, expose `access_as_user` on the API, request v2 access tokens and grant the SPA delegated access. Easy Auth was configured in the portal first and is now represented in Terraform. |
-| GitHub deployment identity and Azure access | The existing deployment identity bootstraps Azure access for the main workflow. Configure its federated subject for this repository's main branch and grant access to publish Functions and upload the website. PR identities are managed separately by Terraform. |
+| GitHub deployment identity and Azure access | The existing Entra application and main-branch federated credential bootstrap deployment access. The service principal has Contributor on the application resource group. Set `deployment_principal_id` to its **object ID** in a new environment. Terraform manages the additional blob data role on `$web` and the separate PR identities. |
+| CloudWatch log group | Lambda automatically created `/aws/lambda/productflow-lambda` on first use through its execution role. This let the demo capture upload metadata without a separate provisioning step. The log group is outside Terraform state. Review retention and remove it separately after the demo. |
 | GitHub environment, reviewers and settings | Repository administrators control which reviewed commits may access state. |
 | AWS access key, Entra credential and vault values | Issue credentials separately and place them directly in Key Vault to keep values out of source files. Terraform manages the IAM user, vault and reference names. |
 | AWS budget and notifications | The account-level budget was configured separately to cover usage across the account. Terraform manages the Azure subscription budget. |
@@ -272,9 +273,10 @@ Set the new frontend origin in CORS and Entra, and use the new GA4 stream ID.
 
 ## CI/CD Pipeline
 
-[PR checks and plans](https://github.com/pinaraltinok/productflow/actions/runs/49113384729)
-and [production deployment](https://github.com/pinaraltinok/productflow/actions/runs/49113816439)
-for [PR #1](https://github.com/pinaraltinok/productflow/pull/1).
+[PR #3](https://github.com/pinaraltinok/productflow/pull/3) shows the
+[checks and Terraform plans](https://github.com/pinaraltinok/productflow/actions/runs/49118106825),
+[main checks](https://github.com/pinaraltinok/productflow/actions/runs/49118487591)
+and [production deployment](https://github.com/pinaraltinok/productflow/actions/runs/49118521712).
 
 ### Continuous integration
 - Frontend lint and build
@@ -308,8 +310,12 @@ keys. AWS uses OIDC to refresh resource metadata. Run a full, locked plan
 with fresh cloud data before any manual infrastructure change.
 
 ### Continuous deployment
-- Azure authentication through GitHub OIDC
-- Frontend build and deployment
+- GitHub Actions presents a short-lived OpenID Connect (OIDC) token to Azure.
+  Entra verifies the repository and branch against the federated credential.
+- The frontend upload uses `--auth-mode login` with the Azure CLI session.
+  Terraform grants Storage Blob Data Contributor on the static website's
+  `$web` container. PR #3 used OIDC for Azure login and still used key mode
+  for the blob upload. The switch to login mode follows that run.
 - Backend remote build and deployment
 - Anonymous and invalid-token API checks after deployment
 

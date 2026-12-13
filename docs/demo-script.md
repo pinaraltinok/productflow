@@ -92,13 +92,15 @@ lists manual setup such as the Entra registrations and GA4 property.
 
 ## 6:05–7:25 · Pull request and deployment
 
-*Open the [successful PR run](https://github.com/pinaraltinok/productflow/actions/runs/49113384729).
-Expand a plan summary. Then show the [deployment after merge](https://github.com/pinaraltinok/productflow/actions/runs/49113816439).*
+*Open the [PR #3 checks](https://github.com/pinaraltinok/productflow/actions/runs/49118106825).
+Expand a plan summary. Then show the [deployment after merge](https://github.com/pinaraltinok/productflow/actions/runs/49118521712).
+Show the current upload command separately. PR #3 predates the change to login mode.*
 
 This pull request ran the frontend checks, Python authorization tests
 and Terraform validation. I reviewed the commit before allowing the
-protected environment to run the three plans. GitHub Actions uses OIDC
-to obtain temporary cloud credentials. The Azure plans compare against
+protected environment to run the three plans. With OpenID Connect, GitHub
+issues a signed token for the job. The cloud checks that the job matches
+its trust rules and grants temporary access. The Azure plans compare against
 remote state without refreshing live settings. AWS refreshes its resources.
 
 A green check tells me the command succeeded. I still inspect the proposed
