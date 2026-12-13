@@ -17,3 +17,5 @@ response.json
 test.txt
 .terraform.tfstate.lock.info
 .pytest_cache/
+# Original portal captures may contain account identifiers.
+/docs/screenshots/Screenshot*.png
