@@ -9,7 +9,7 @@ and stores tasks. AWS processes each uploaded document asynchronously.
 [Open ProductFlow](https://productflowwebpinar.z1.web.core.windows.net/) with
 an account in the configured Microsoft Entra tenant while the demo is online.
 
-**Demo video** — Recording link pending.
+**Demo video** — https://youtu.be/Vzlrwc8AjeY
 
 [English recording guide](docs/demo-script.md) · [Sign-in preview](docs/preview/login.png) · [Dashboard with sample tasks](docs/preview/dashboard.png)
 
@@ -177,9 +177,12 @@ services in the selected report. Billing data can lag behind usage.
 
 The expected cost for a short classroom demo is under USD 1, assuming
 Cosmos DB free tier coverage, small test files, light traffic and prompt
-cleanup. The estimate excludes unrelated workloads. Both budgets notify
-at 85% and 100% of actual spend and 100% of forecast spend. Alerts do
-not stop spending. The Azure budget was added after initial provisioning.
+cleanup. The estimate excludes unrelated workloads. Azure has two USD 5
+budgets at different scopes. The billing account budget shown below,
+`ProductFlow-Azure-Budget`, alerts at 80% and 100% of actual spend.
+The additional Terraform subscription budget, `productflow-monthly`, was
+added after initial provisioning. It and the AWS budget alert at 85% and
+100% of actual spend and 100% of forecast spend. Alerts do not stop spending.
 
 ### Azure Cost Analysis
 
@@ -268,6 +271,7 @@ Set the new frontend origin in CORS and Entra, and use the new GA4 stream ID.
 | GitHub environment, reviewers and settings | Repository administrators control which reviewed commits may access state. |
 | AWS access key, Entra credential and vault values | Issue credentials separately and place them directly in Key Vault to keep values out of source files. Terraform manages the IAM user, vault and reference names. |
 | AWS budget and notifications | The account-level budget was configured separately to cover usage across the account. Terraform manages the Azure subscription budget. |
+| Azure billing account budget | The billing account alert is configured separately to monitor billing-level costs independently of the Terraform subscription stack. |
 | GA4 property and web stream | The project owner configured the property, website URL and reporting preferences in Analytics. |
 | State bootstrap and operator access | The storage backend and the operator's access must exist before remote initialization. Terraform manages the storage resources. |
 
