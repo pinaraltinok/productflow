@@ -109,7 +109,7 @@ form input,form select { font-weight:400; min-width:0 }
   aside { display:grid; grid-template-columns:1fr auto; position:static; height:auto; padding:14px }
   aside .brand, footer { margin:0 }
   footer { border:none; padding:0 }
-  nav { grid-column:1/-1; grid-row:2; margin-top:12px; grid-template-columns:repeat(4,1fr) }
+  nav { grid-column:1/-1; grid-row:2; margin-top:12px; grid-template-columns:repeat(5,1fr) }
   nav button { justify-content:center; padding:10px 4px; font-size:13px; gap:5px }
   .login { grid-template-columns:1fr }
   .illustration { display:none }
@@ -127,4 +127,36 @@ form input,form select { font-weight:400; min-width:0 }
   .primary { padding:10px; font-size:14px; gap:4px; white-space:nowrap }
   header { flex-wrap:wrap }
   .actions select { padding:12px }
+}
+.projectForm,.library,.fileRow,.taskLinks { display:flex; align-items:center; gap:10px }
+.projectForm,.projectFilter { margin-bottom:20px; max-width:100% }
+.projectForm input { min-width:0; flex:1 }
+.projects { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); gap:16px }
+.projects .task { margin:0 }
+.projects .actions { margin-top:18px; flex-wrap:wrap; justify-content:start }
+.projects button,.taskLinks button,.library button,.fileRow button { padding:8px; font-size:14px }
+.taskInfo { width:100%; min-width:0 }
+.taskInfo h3 { margin-bottom:10px }
+.taskLinks { margin-bottom:10px }
+.taskLinks select { flex:1; min-width:0; font-size:13px; padding:7px; color:#155e54 }
+.taskLinks button { border:none; color:#196359 }
+.upload select { display:block; width:100%; margin-top:5px; font-weight:400; font-size:14px }
+.library { margin:22px 0 12px; flex-wrap:wrap }
+.library strong { margin-right:auto }
+.library select,.fileRow select { max-width:40%; font-size:14px }
+.fileRow { border-top:1px solid #dde5e5; padding:14px 0 }
+.fileRow div { flex:1; min-width:0; overflow-wrap:anywhere }
+.fileRow small { display:block }
+@media(max-width:900px) {
+  .upload { flex-wrap:wrap }
+  .upload label { flex:1 1 210px; width:100% }
+}
+@media(max-width:720px) {
+  nav { grid-template-columns:1fr 1fr }
+  .fileRow,.projectForm { flex-wrap:wrap }
+  .fileRow div { flex:1 1 80% }
+  .fileRow select { flex:1; max-width:calc(100% - 50px) }
+  .library select { max-width:52% }
+  .upload label { flex:auto }
+  .projectForm input { flex-basis:180px }
 }

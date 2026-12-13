@@ -36,7 +36,8 @@ so everyone with access sees the same work.
 
 ## 1:40–2:55 · Save a task and prove persistence
 
-*Create “Verify checkout on mobile” with High priority. Open Backlog, move
+*In Projects, create “Mobile release”, choose View tasks and create
+“Verify checkout on mobile” with High priority. Open Backlog, move
 it to In Progress, open Kanban Board and reload the page.*
 
 Here’s a task I want the team to handle before release. I’m setting its
@@ -50,7 +51,8 @@ of completed tasks and the completion percentage change together.
 
 ## 2:55–4:05 · Follow the upload
 
-*Upload the file in Documents. Show the newest object under documents/
+*Open the task's paperclip, upload the file with the task selected and show
+the new row in Documents. Show the newest object under documents/
 in S3, then find its unique key in the latest /aws/lambda/productflow-lambda
 log stream in eu-north-1.*
 
@@ -113,8 +115,8 @@ The Function App has a managed identity. It uses that identity to access
 Cosmos DB and resolve Key Vault references. Five settings use four secrets
 because two settings share one storage connection.
 
-For uploads, the AWS identity can only put objects under the documents
-prefix. It has no read or delete permission. One improvement would be
+The AWS identity can list the documents prefix and read and write files
+there. It has no delete permission. One improvement would be
 to replace this long-lived credential with temporary credentials.
 
 ## 8:30–9:30 · Cost and next steps

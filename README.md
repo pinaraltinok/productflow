@@ -17,9 +17,10 @@ an account in the configured Microsoft Entra tenant while the demo is online.
 
 - Task creation, status updates and deletion with confirmation
 - A priority-sorted backlog of tasks waiting to start
+- Projects with task counts and filtered board and document views
 - Kanban board and task prioritization
 - Dashboard and task statistics
-- Document upload
+- Upload, list, link and download documents in the shared workspace
 - Persistent cloud database
 - Event-driven document processing
 - Automated CI/CD pipeline
@@ -117,11 +118,27 @@ productflow/
 
 | Method | Endpoint | Description |
 |---|---|---|
+| GET, POST | /api/projects | List or create projects |
 | GET | /api/tasks | List tasks |
 | POST | /api/tasks | Create a task |
-| PATCH | /api/tasks/{id} | Update a task |
+| PATCH | /api/tasks/{id} | Update status or project assignment |
 | DELETE | /api/tasks/{id} | Delete a task |
-| POST | /api/documents | Upload a document |
+| GET | /api/documents | List existing uploads and their links |
+| POST | /api/documents | Upload a file with an optional project or task targetId |
+| PATCH | /api/documents | Set or clear the targetId for a document key |
+| GET | /api/documents/download?key=... | Download a file through the authenticated API |
+
+Create a project in **Projects**. Select **View tasks** to open its board,
+or assign an existing task using its project selector. The paperclip on a
+task opens its documents. **Link to** lets you assign a new upload to one
+project or one task. Use the selector beside an existing file to relink it.
+A project filter includes documents linked to its tasks. Deleting a task
+leaves its files visible under **Unlinked**.
+
+Projects and links share the Cosmos DB container with tasks and use a
+`kind` field. Legacy tasks have no kind. The API lists S3 keys in the
+original `documents/<uuid>-<filename>` format, including earlier uploads.
+Apply the reviewed backend IAM policy change before deploying these routes.
 
 ## Multi-Cloud Integration
 
@@ -334,17 +351,18 @@ python -m pytest tests -v
 - HTTPS communication
 - Private Amazon S3 bucket
 - Azure Managed Identity for database access
-- The backend IAM user can only put objects under the S3 `documents/` prefix.
+- The backend policy limits GetObject and PutObject to `documents/*` and
+  ListBucket to requests with the exact prefix `documents/`. It grants no deletion.
 - GitHub OIDC authentication
 - Sensitive configuration excluded from Git
 - Remote Terraform state management
 
 ## Known Limitations
 
-- Tasks are shared across authenticated workspace users.
+- All authorized workspace users can see tasks and download documents.
+  Projects organize content and do not enforce separate access permissions.
 - Azure Functions uses Key Vault references for long-lived AWS credentials.
-- Document listing, downloading and deletion are
-  not implemented.
+- Document deletion is not implemented.
 - Uploaded test documents require manual cleanup.
 - Automated infrastructure deployment is not
   included in the CD pipeline.
