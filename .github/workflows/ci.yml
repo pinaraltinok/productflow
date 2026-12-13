@@ -37,6 +37,9 @@ jobs:
 
       - run: pip install -r requirements.txt
       - run: python -m compileall .
+      - name: Test API authorization without cloud access
+        working-directory: .
+        run: python -m unittest discover -s tests -p test_authorization.py -v
 
   terraform:
     runs-on: ubuntu-latest
@@ -53,3 +56,55 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
       - run: terraform init -backend=false
       - run: terraform validate
+
+  plan:
+    needs: [frontend, backend, terraform]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    environment: terraform-plan
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: [bootstrap, azure, aws]
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.directory }}
+    env:
+      ARM_USE_OIDC: 'true'
+      ARM_USE_AZUREAD: 'true'
+      ARM_CLIENT_ID: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      ARM_RESOURCE_PROVIDER_REGISTRATIONS: none
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: matrix.directory == 'aws'
+        with:
+          role-to-assume: ${{ vars.AWS_PLAN_ROLE_ARN }}
+          aws-region: eu-north-1
+      - run: terraform init -input=false -lockfile=readonly
+      - name: Plan against remote state
+        env:
+          TF_VAR_developer_object_id: ${{ vars.AZURE_DEVELOPER_OBJECT_ID }}
+          TF_VAR_budget_email: ${{ matrix.directory == 'azure' && secrets.BUDGET_EMAIL || '' }}
+        run: |
+          flags=(-input=false -no-color -lock=false)
+          if [[ "${{ matrix.directory }}" == azure ]]; then
+            : "${TF_VAR_developer_object_id:?Missing AZURE_DEVELOPER_OBJECT_ID}"
+            : "${TF_VAR_budget_email:?Missing BUDGET_EMAIL}"
+          fi
+          # Azure refresh reads app settings and keys. Keep PR access limited to state.
+          if [[ "${{ matrix.directory }}" != aws ]]; then
+            flags+=(-refresh=false)
+          fi
+          terraform plan "${flags[@]}"

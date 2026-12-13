@@ -1,3 +1,6 @@
+import base64
+from functools import wraps
+
 import azure.functions as func
 import json
 import uuid
@@ -16,7 +19,36 @@ def response(data, status=200):
     )
 
 
+def require_user_scope(handler):
+    @wraps(handler)
+    def authorized(req):
+        # Only trust this header behind mandatory Azure App Service Authentication.
+        try:
+            encoded = req.headers.get("X-MS-CLIENT-PRINCIPAL", "")
+            principal = json.loads(base64.b64decode(encoded, validate=True))
+        except (ValueError, RecursionError):
+            return response({"error": "Invalid identity"}, 401)
+
+        if not isinstance(principal, dict) or principal.get("auth_typ") != "aad":
+            return response({"error": "Entra sign-in required"}, 401)
+
+        claims = principal.get("claims")
+        scope_types = ("scp", "http://schemas.microsoft.com/identity/claims/scope")
+        if not isinstance(claims, list) or not any(
+            isinstance(claim, dict)
+            and claim.get("typ") in scope_types
+            and isinstance(claim.get("val"), str)
+            and "access_as_user" in claim["val"].split()
+            for claim in claims
+        ):
+            return response({"error": "Missing access_as_user scope"}, 403)
+        return handler(req)
+
+    return authorized
+
+
 @app.route(route="tasks", methods=["GET", "POST"])
+@require_user_scope
 def manage_tasks(req: func.HttpRequest):
     if req.method == "GET":
         tasks = list(container.query_items(
@@ -55,6 +87,7 @@ def manage_tasks(req: func.HttpRequest):
 
 
 @app.route(route="tasks/{id}", methods=["PATCH", "DELETE"])
+@require_user_scope
 def manage_task(req: func.HttpRequest):
     task_id = req.route_params.get("id")
 
@@ -102,6 +135,7 @@ def manage_task(req: func.HttpRequest):
     })
 
 @app.route(route="documents", methods=["POST"])
+@require_user_scope
 def upload_file(req: func.HttpRequest) -> func.HttpResponse:
     try:
         file = req.files.get("file")

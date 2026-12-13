@@ -125,31 +125,59 @@ Terraform with remote state stored in Azure Storage.
 Continuous Integration:
 - Frontend lint and build
 - Python dependency and syntax validation
-- Terraform initialization and validation
+- Terraform validation and plans for same-repository pull requests to main
+
+### Configure PR plans before enabling federation
+
+Create the GitHub environment `terraform-plan` with required review by a trusted
+maintainer. Review the exact PR commit, including workflows and providers,
+before approving it. The plan identity can read sensitive Terraform state.
+Fork PRs run offline checks only. Restrict repository write access to trusted
+contributors. Both trusts use the repository's numeric owner and repository IDs
+and the environment name. Update both subjects if the repository moves.
+
+After reviewing and applying the bootstrap and AWS stacks as an administrator,
+configure the following GitHub environment settings.
+
+| Setting | Source |
+|---|---|
+| Variable `AZURE_PLAN_CLIENT_ID` | Bootstrap output `azure_plan_client_id` |
+| Variable `AWS_PLAN_ROLE_ARN` | AWS output `aws_plan_role_arn` |
+| Variable `AZURE_DEVELOPER_OBJECT_ID` | Original developer's Entra object ID for existing role assignments |
+| Secret `BUDGET_EMAIL` | Current Azure budget recipient |
+
+Keep `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` and the main deployment
+identity `AZURE_CLIENT_ID` as repository variables. The PR workflow uses a
+separate Azure identity to read state for all three stacks without locking.
+Bootstrap and Azure plans use `-refresh=false` to avoid reading live application
+keys. AWS uses OIDC to refresh resource metadata. Run a full, locked plan
+with fresh cloud data before any manual infrastructure change.
 
 Continuous Deployment:
 - Azure authentication through GitHub OIDC
 - Frontend build and deployment
 - Backend remote build and deployment
-- API smoke testing
-- Automated functional API testing
+- Anonymous and invalid-token API checks after deployment
 
 ## Testing
 
-Run the automated API tests:
+Run the authorization unit tests from the repository root with backend dependencies installed.
+
+```bash
+python -m unittest discover -s tests -p test_authorization.py -v
+```
+
+The integration suite defaults to the live API. Without a token it checks
+only the 401 responses. To enable the other tests, supply a short-lived
+delegated ProductFlow access token with the `access_as_user` scope through
+`PRODUCTFLOW_ACCESS_TOKEN` in the current process. Only use a trusted
+`API_URL`. The tests create and remove a task and leave a document in S3.
+Never commit a token or store it in GitHub Actions.
 
 ```bash
 python -m pip install pytest requests
 python -m pytest tests -v
 ```
-
-| Test Scenario | Result |
-|---|---|
-| List tasks | Passed |
-| Create task | Passed |
-| Update task | Passed |
-| Delete task | Passed |
-| Upload document | Passed |
 
 ## Security
 
@@ -163,8 +191,8 @@ python -m pytest tests -v
 
 ## Known Limitations
 
-- End-user authentication is not implemented.
-- AWS access keys are configured in Azure Functions.
+- Tasks are shared across authenticated workspace users.
+- Azure Functions uses Key Vault references for long-lived AWS credentials.
 - Document listing, downloading and deletion are
   not implemented.
 - Uploaded test documents require manual cleanup.
